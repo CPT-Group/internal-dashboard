@@ -3,15 +3,14 @@
 # ─────────────────────────────────────────────────────────────────────
 # Usage:  powershell -ExecutionPolicy Bypass -File scripts/common-scripts/check-work-hours-today.ps1
 #
-# Reads .env.local for KYLE_EMAIL and KYLE_JIRA_TOKEN.
+# Reads KYLE_EMAIL and KYLE_JIRA_TOKEN from .env.jira.temp (repo root), then .env.local if missing.
 # JQL: worklogDate >= startOfDay() AND worklogAuthor in (...) AND project in (CM, OPRD, NOVA)
 # Then fetches each issue's worklogs and sums timeSpentSeconds per author for today (Pacific).
 # ─────────────────────────────────────────────────────────────────────
 
-$envFile = Join-Path $PSScriptRoot "..\..\..\.env.local"
-if (-not (Test-Path $envFile)) {
-  $envFile = Join-Path $PSScriptRoot "..\..\.env.local"
-}
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
+$envFile = Join-Path $root ".env.jira.temp"
+if (-not (Test-Path $envFile)) { $envFile = Join-Path $root ".env.local" }
 
 $email = $null
 $token = $null
@@ -21,7 +20,7 @@ foreach ($line in (Get-Content $envFile)) {
 }
 
 if (-not $email -or -not $token) {
-  Write-Host "ERROR: Could not read KYLE_EMAIL or KYLE_JIRA_TOKEN from .env.local"
+  Write-Host "ERROR: Could not read KYLE_EMAIL or KYLE_JIRA_TOKEN from .env.jira.temp or .env.local"
   exit 1
 }
 
