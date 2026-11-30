@@ -1,6 +1,6 @@
 /**
- * Tests for what the public API routes return: people fields in Jira search results, the response headers,
- * and the routes that are off unless switched on.
+ * Tests for what the public API routes return and accept: people fields in Jira search results, the GitHub
+ * webhook without a signing secret, the response headers, and the routes that are off unless switched on.
  * No network: global fetch is stubbed and refuses any host other than the dummy Jira host. No real
  * credentials or data are used.
  *
@@ -8,10 +8,12 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { NextRequest } from 'next/server';
 
 import nextConfig from '../next.config';
 import { GET as jiraSearchGET } from '../src/app/api/jira/search/route';
+import { GET as webhookGET, POST as webhookPOST } from '../src/app/api/webhooks/github/route';
 import { GET as healthGET, POST as healthPOST } from '../src/app/api/website-health/route';
 import { GET as healthSiteGET } from '../src/app/api/website-health/site/route';
 import { POST as healthDailyPOST } from '../src/app/api/website-health/daily-report/route';
@@ -25,10 +27,13 @@ import { GET as sfDescribeGET } from '../src/app/api/sf/describe/support-channel
 const DUMMY_JIRA_HOST = 'jira.route-test.invalid';
 const HEALTH_FLAG = 'WEBSITE_HEALTH_ROUTES_ENABLED';
 const SALESFORCE_FLAG = 'SALESFORCE_DEBUG_ROUTES_ENABLED';
+const WEBHOOK_SECRET = 'GITHUB_WEBHOOK_SECRET';
 
 for (const key of [
   HEALTH_FLAG,
   SALESFORCE_FLAG,
+  WEBHOOK_SECRET,
+  'GITHUB_WEBHOOK_CPT_GROUP',
   'JIRA_IMPEDIMENTS_TEAMS_WEBHOOK_URL',
   'PROD_DB_SERVER',
   'PROD_DB_USER',
@@ -155,6 +160,57 @@ async function main(): Promise<void> {
 
     assert.doesNotMatch(text, /emailAddress|@example\.invalid/);
     assert.match(text, /"displayName":"P"/);
+  });
+
+  const delivery = JSON.stringify({ repository: { full_name: 'o/r' }, sender: { login: 's' }, ref: 'refs/heads/x', commits: [] });
+  const events = async () => ((await (await webhookGET()).json()) as { count: number }).count;
+
+  await test('webhook: with no signing secret set, a delivery is refused and nothing is kept or sent', async () => {
+    process.env.GITHUB_WEBHOOK_CPT_GROUP = 'https://teams.route-test.invalid/hook';
+    try {
+      const before = await events();
+
+      const res = await webhookPOST(post('/api/webhooks/github', delivery, { 'x-github-event': 'push' }));
+
+      assert.equal(res.status, 503);
+      assert.equal(await events(), before);
+      assert.deepEqual(fetched, []);
+    } finally {
+      delete process.env.GITHUB_WEBHOOK_CPT_GROUP;
+    }
+  });
+
+  await test('webhook: a blank signing secret counts as unset', async () => {
+    process.env[WEBHOOK_SECRET] = '   ';
+    try {
+      const res = await webhookPOST(post('/api/webhooks/github', delivery, { 'x-github-event': 'push' }));
+      assert.equal(res.status, 503);
+    } finally {
+      delete process.env[WEBHOOK_SECRET];
+    }
+  });
+
+  await test('webhook: with the secret set, a missing or wrong signature is refused and nothing is kept or sent; a right one is accepted (control)', async () => {
+    process.env[WEBHOOK_SECRET] = 'test-signing-secret';
+    process.env.GITHUB_WEBHOOK_CPT_GROUP = 'https://teams.route-test.invalid/hook';
+    try {
+      const sign = (secret: string) => `sha256=${createHmac('sha256', secret).update(delivery, 'utf8').digest('hex')}`;
+      const send = (headers: Record<string, string>) =>
+        webhookPOST(post('/api/webhooks/github', delivery, { 'x-github-event': 'push', ...headers }));
+      const before = await events();
+
+      assert.equal((await send({ 'x-hub-signature-256': sign('another-secret') })).status, 401);
+      assert.equal((await send({})).status, 401);
+      assert.equal(await events(), before);
+      assert.deepEqual(fetched, []);
+
+      assert.equal((await send({ 'x-hub-signature-256': sign('test-signing-secret') })).status, 200);
+      assert.equal(await events(), before + 1);
+      assert.equal(fetched.length, 1);
+    } finally {
+      delete process.env[WEBHOOK_SECRET];
+      delete process.env.GITHUB_WEBHOOK_CPT_GROUP;
+    }
   });
 
   await test('every response asks search engines not to index it', async () => {

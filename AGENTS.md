@@ -309,7 +309,7 @@ Re-run a full CPT2K16 scan with the same plaintext heuristic after bulk encrypt.
 - **Website Health active cases source**: `CPTMaster.dbo.OCPAutomation` (`Active = 1`) on CPT2K16. Use `CaseName` for UI label, `WebServerDBName` for website DB (`10.0.0.5`), and `SQLName` for 2K16 clean-claims DB. Do **not** assume `_SQL` suffix derivation only; active-case exceptions exist.
 - **Website Health active-case caching**: in-memory TTL cache for active mappings (`WEBSITE_HEALTH_ACTIVE_CASES_TTL_MIN`, default 20). Optional override DB name: `WEBSITE_HEALTH_ACTIVE_CASES_DATABASE` (default `CPTMaster`).
 - **Website Health home tile**: On **production** builds (e.g. Netlify), the `/` grid **hides** the Website Health card; **`next dev`** (local port 3333) **shows** it. Set **`NEXT_PUBLIC_WEBSITE_HEALTH_HOME=1`** (or `true`) in deploy env to show the tile on a published site.
-- **Routes that are off by default** (server env, exactly `true`, never `NEXT_PUBLIC_*`): `WEBSITE_HEALTH_ROUTES_ENABLED` for `/api/website-health` and its sub-routes (set it in `.env.local` to use the Website Health page locally); `SALESFORCE_DEBUG_ROUTES_ENABLED` for `/api/salesforce/*` and `/api/sf/*`.
+- **Routes that are off by default** (server env, exactly `true`, never `NEXT_PUBLIC_*`): `WEBSITE_HEALTH_ROUTES_ENABLED` for `/api/website-health` and its sub-routes (set it in `.env.local` to use the Website Health page locally); `SALESFORCE_DEBUG_ROUTES_ENABLED` for `/api/salesforce/*` and `/api/sf/*`. `POST /api/webhooks/github` needs `GITHUB_WEBHOOK_SECRET`, or it refuses every delivery.
 
 ### GitHub webhooks (receiver + TV)
 

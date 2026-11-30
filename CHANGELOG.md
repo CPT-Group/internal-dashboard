@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **API hardening**: Jira search results return people as display name and account id only; all responses send `X-Robots-Tag: noindex`; the Website Health routes are off unless `WEBSITE_HEALTH_ROUTES_ENABLED=true`, and the `/api/sf/*` routes unless `SALESFORCE_DEBUG_ROUTES_ENABLED=true`.
+- **API hardening**: Jira search results return people as display name and account id only; the GitHub webhook refuses deliveries unless `GITHUB_WEBHOOK_SECRET` is set; all responses send `X-Robots-Tag: noindex`; the Website Health routes are off unless `WEBSITE_HEALTH_ROUTES_ENABLED=true`, and the `/api/sf/*` routes unless `SALESFORCE_DEBUG_ROUTES_ENABLED=true`.
 
 ### Added
 

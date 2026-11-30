@@ -83,11 +83,13 @@ export async function POST(request: NextRequest): Promise<Response> {
   const rawBody = await request.text();
   const secret = process.env.GITHUB_WEBHOOK_SECRET?.trim();
 
-  if (secret) {
-    const sig = request.headers.get('x-hub-signature-256');
-    if (!verifyGitHubSignature(rawBody, sig, secret)) {
-      return Response.json({ ok: false, message: 'Invalid signature' }, { status: 401 });
-    }
+  // Fail closed: with no secret nothing can prove a delivery came from GitHub, so none is accepted.
+  if (!secret) {
+    return Response.json({ ok: false, message: 'Webhook is not configured.' }, { status: 503 });
+  }
+  const sig = request.headers.get('x-hub-signature-256');
+  if (!verifyGitHubSignature(rawBody, sig, secret)) {
+    return Response.json({ ok: false, message: 'Invalid signature' }, { status: 401 });
   }
 
   let parsed: unknown;
