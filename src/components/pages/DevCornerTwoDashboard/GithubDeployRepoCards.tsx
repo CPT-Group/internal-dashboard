@@ -23,6 +23,7 @@ import {
   type EnvironmentSnapshot,
 } from '@/utils/deriveDeployEnvironmentSnapshots';
 import styles from './GithubDeployRepoCards.module.scss';
+import { deployTickerText } from '@/utils/publicDeployStatus';
 
 export type { EnvironmentRunState, EnvironmentSnapshot } from '@/utils/deriveDeployEnvironmentSnapshots';
 export { deriveEnvironmentSnapshots } from '@/utils/deriveDeployEnvironmentSnapshots';
@@ -124,7 +125,7 @@ function environmentElapsedText(snapshot: EnvironmentSnapshot): string {
 
 function buildEnvTickerText(envSnapshots: EnvironmentSnapshot[]): string {
   return envSnapshots
-    .map((env) => `${env.label.toUpperCase()}: ${env.triggerText ?? env.branch ?? 'No recent run'}`)
+    .map((env) => `${env.label.toUpperCase()}: ${deployTickerText(env)}`)
     .join(' | ');
 }
 
@@ -212,7 +213,8 @@ function DeployPipelineCard({ row, showBranchContext }: DeployPipelineCardProps)
     : err
       ? 'error'
       : cardHealthFromLaneStates(laneStates);
-  const deployerLabel = isPlaceholder ? '—' : run?.actorLogin ?? 'unknown';
+  // The feed sends no usernames today; the chip returns by itself if it ever does.
+  const deployerLabel = isPlaceholder ? null : run?.actorLogin ?? null;
 
   const cardClassName = [
     styles.card,
@@ -235,9 +237,11 @@ function DeployPipelineCard({ row, showBranchContext }: DeployPipelineCardProps)
         <div className={styles.cardHeader}>
           <div className={styles.headerTitleWithMeta}>
             <span className={styles.repoTitle}>{row.shortLabel}</span>
-            <span className={styles.cardHeaderMeta}>
-              <span className={styles.metaChip}>By {deployerLabel}</span>
-            </span>
+            {deployerLabel ? (
+              <span className={styles.cardHeaderMeta}>
+                <span className={styles.metaChip}>By {deployerLabel}</span>
+              </span>
+            ) : null}
           </div>
           <div className={styles.headerStatusTags}>
             <span className={`${styles.statusTagWrap} ${statusTagWrapClass(severity)}`}>
@@ -290,7 +294,7 @@ function DeployPipelineCard({ row, showBranchContext }: DeployPipelineCardProps)
                 <span className={styles.environmentElapsed}>{environmentElapsedText(env)}</span>
                 <div className={styles.environmentInfo}>
                   <MarqueeTicker
-                    text={env.triggerText ?? env.branch ?? 'No recent run'}
+                    text={deployTickerText(env)}
                     className={styles.environmentTriggerTicker}
                     durationSeconds={22}
                     gapRem={1.5}

@@ -8,6 +8,7 @@ import {
   mergeDeployStatusesInMonitorOrder,
 } from '@/services/github/fetchDeployWorkflowStatus';
 import type { GitHubDeployWorkflowStatus } from '@/types/github/GitHubDeployStatus';
+import { toPublicDeployRow } from '@/utils/publicDeployStatus';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -195,7 +196,8 @@ function toSuccessResponse(
 ): DeployStatusSuccessResponse {
   return {
     ok: true,
-    repos: entry.repos,
+    // Trimmed on the way out only: the server's cache and lane logic keep the full rows.
+    repos: entry.repos.map(toPublicDeployRow),
     tokenUsed: entry.tokenUsed,
     source,
     cacheAgeMs: Math.max(0, nowMs - entry.fetchedAtMs),

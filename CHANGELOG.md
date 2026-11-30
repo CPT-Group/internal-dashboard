@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Deploy status feed**: run titles, GitHub usernames and branch names are no longer sent to the browser; lanes show NOVA ticket keys and state. Dev Corner Two cards drop the "By …" chip and show "No ticket key" for a run that names none.
 - **Code Freeze OFF**: `CODE_FREEZE_ENABLED = false` — Dev Corner One/Two frost theme + periodic notice disabled.
 - **Dev Corner One — Team Activity header label**: `N IN DEV` → **`N IN PROGRESS`**. The count is `inProgressCount` = `statusCategory.key === 'indeterminate'`, which spans **In Dev + Dev Review + QA** — so `IN DEV` named only one of the three statuses it counts and read as "actively being developed" (9 shown where 5 were In Dev, 2 Dev Review, 1 QA awaiting QA handoff). `In Progress` is that statusCategory's own name, and `STATUS_DISPLAY_NAMES` already maps `In Dev` → `In Progress` for readability. **Label only** — the query, the buckets and `STATUS_DISPLAY_NAMES` are untouched. `AGENTS.md` updated, since it specified the old label.
 - **AGENTS — Atlassian token rotation**: Noted that Kyle is rotating an expiring Atlassian API token; agents should treat sudden Jira **401/403** as possible stale `.env.local` / deploy secrets and report the repo + expected vars (`KYLE_*` / `JAMES_*`) rather than assuming a code regression.

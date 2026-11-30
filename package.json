@@ -17,6 +17,7 @@
     "verify:operational-board": "node scripts/verify-operational-board.mjs",
     "test:deploy-lane-mapping": "node scripts/test-deploy-lane-mapping.mjs",
     "verify:deploy-lane-mapping": "node scripts/verify-deploy-lane-mapping.mjs",
+    "test:public-deploy-status": "tsx scripts/test-public-deploy-status.ts",
     "test:cursor-usage-event-repo": "tsx scripts/cursor-analytics/verify-usage-event-repo.ts",
     "cursor-analytics:reconcile-day": "tsx scripts/cursor-analytics/reconcile-usage-events-day.ts",
     "cursor-analytics:sync-billing": "tsx scripts/cursor-analytics/sync-billing.ts",
