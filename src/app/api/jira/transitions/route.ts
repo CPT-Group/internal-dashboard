@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getTransitionDatesFromNew } from '@/services/api/jiraService';
+import { JIRA_TRANSITIONS_PROJECTS } from '@/constants';
+import { JIRA_ROUTE_ERROR_MESSAGE, logJiraRouteError } from '@/lib/jiraRouteError';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +12,7 @@ const JIRA_ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 
 /**
  * GET /api/jira/transitions?keys=CM-123,CM-456,...
+ * Only keys from `JIRA_TRANSITIONS_PROJECTS` are looked up; any other key is left out of the answer.
  * Returns a map of issueKey → ISO date string for when each issue
  * transitioned FROM "New" status (first occurrence).
  */
@@ -44,7 +47,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const dateMap = await getTransitionDatesFromNew(keys);
+    // A key from another project is skipped, not refused, so one stray key cannot blank a board.
+    const boardKeys = keys.filter((key) => JIRA_TRANSITIONS_PROJECTS.has(key.slice(0, key.indexOf('-'))));
+    const dateMap = await getTransitionDatesFromNew(boardKeys);
     const transitions: Record<string, string> = {};
     for (const [key, date] of dateMap) {
       transitions[key] = date;
@@ -52,7 +57,7 @@ export async function GET(request: NextRequest) {
 
     return Response.json({ success: true, transitions });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to fetch transitions';
-    return Response.json({ success: false, message }, { status: 500 });
+    logJiraRouteError('transitions', error);
+    return Response.json({ success: false, message: JIRA_ROUTE_ERROR_MESSAGE }, { status: 500 });
   }
 }

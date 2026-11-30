@@ -12,6 +12,14 @@ import { NOVA_TEAM_ACCOUNT_IDS_ARRAY } from './NOVA_TEAM';
 
 export const JIRA_OPERATIONAL_PROJECTS = ['CM', 'OPRD', 'NOVA'] as const;
 
+/**
+ * Projects `/api/jira/transitions` answers for: the board projects without NOVA, because the boards ask for
+ * "left New" dates for non-NOVA tickets only (stores/operationalJiraStore.ts).
+ */
+export const JIRA_TRANSITIONS_PROJECTS: ReadonlySet<string> = new Set<string>(
+  JIRA_OPERATIONAL_PROJECTS.filter((project) => project !== 'NOVA')
+);
+
 /** Components tracked on the dev board (shared by CM, OPRD, and NOVA). */
 const CM_OPRD_COMPONENTS = [
   'NCOA/ACS',

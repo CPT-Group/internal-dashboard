@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getWorklogsToday } from '@/services/api/jiraService';
 import { NOVA_TEAM_ACCOUNT_IDS } from '@/constants';
+import { JIRA_ROUTE_ERROR_MESSAGE, logJiraRouteError } from '@/lib/jiraRouteError';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({ hours, hoursByIssue });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Failed to fetch worklogs';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    logJiraRouteError('worklogs-today', err);
+    return NextResponse.json({ error: JIRA_ROUTE_ERROR_MESSAGE }, { status: 500 });
   }
 }

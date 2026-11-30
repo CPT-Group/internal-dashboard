@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { JIRA_ROUTE_ERROR_MESSAGE, logJiraRouteError } from '@/lib/jiraRouteError';
 import { searchIssues } from '@/services/api/jiraService';
 import { notifyImpedimentFlaggedTeamsIfNeeded } from '@/services/jira/impediments';
 import { resolveJiraNamedSearch } from '@/services/jira/namedQueries';
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     return Response.json({ success: true, ...result, issues: toPublicJiraValue(result.issues) });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Jira search failed';
-    return Response.json({ success: false, message }, { status: 500 });
+    logJiraRouteError('search', error);
+    return Response.json({ success: false, message: JIRA_ROUTE_ERROR_MESSAGE }, { status: 500 });
   }
 }
