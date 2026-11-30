@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // These dashboards are for office screens; no search engine should index them.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }],
+      },
+    ];
+  },
   // Work around a known Next.js 16 + React 19 framework bug where the built-in
   // `/_global-error` and `/_not-found` pages fail static prerender with
   //   "TypeError: Cannot read properties of null (reading 'useContext')"

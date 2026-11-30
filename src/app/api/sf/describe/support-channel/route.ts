@@ -1,4 +1,8 @@
 import { sfFetchWithStoredToken } from '@/services/api/salesforceOAuth';
+import {
+  areSalesforceDebugRoutesEnabled,
+  salesforceDebugRoutesDisabledResponse,
+} from '@/lib/salesforceDebugRoutes';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +27,8 @@ interface DescribeResult {
  * Describes Support_Channel__c and returns required + createable fields for portal mapping.
  */
 export async function GET() {
+  if (!areSalesforceDebugRoutesEnabled()) return salesforceDebugRoutesDisabledResponse();
+
   const raw = await sfFetchWithStoredToken<DescribeResult>(
     '/sobjects/Support_Channel__c/describe'
   );

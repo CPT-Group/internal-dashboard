@@ -1,4 +1,8 @@
 import { sfFetchWithStoredToken } from '@/services/api/salesforceOAuth';
+import {
+  areSalesforceDebugRoutesEnabled,
+  salesforceDebugRoutesDisabledResponse,
+} from '@/lib/salesforceDebugRoutes';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +28,8 @@ let cache: { at: number; data: { totalSize: number; records: SupportChannelRecor
  * For future use: charts, tables, etc. Cached 5 min. Read-only.
  */
 export async function GET() {
+  if (!areSalesforceDebugRoutesEnabled()) return salesforceDebugRoutesDisabledResponse();
+
   const now = Date.now();
   if (cache && now - cache.at < CACHE_TTL_MS) {
     return Response.json({

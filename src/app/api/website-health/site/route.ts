@@ -1,6 +1,10 @@
 import { NextRequest } from 'next/server';
 import type { WebsiteHealthSiteDetailsResponse } from '@/types';
 import { getWebsiteHealthSiteDetails } from '@/services/websiteHealth/scan';
+import {
+  areWebsiteHealthRoutesEnabled,
+  websiteHealthRoutesDisabledResponse,
+} from '@/lib/websiteHealthRoutes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,6 +18,8 @@ function parseSinceDays(raw: string | null): number | null {
 }
 
 export async function GET(request: NextRequest): Promise<Response> {
+  if (!areWebsiteHealthRoutesEnabled()) return websiteHealthRoutesDisabledResponse();
+
   const siteKey = request.nextUrl.searchParams.get('siteKey')?.trim() ?? '';
   if (!siteKey) {
     return Response.json({ ok: false, message: 'siteKey is required.' }, { status: 400 });

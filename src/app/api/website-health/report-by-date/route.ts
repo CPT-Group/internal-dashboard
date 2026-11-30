@@ -12,6 +12,10 @@ import {
   runWebsiteHealthSubmissionReportByDate,
 } from '@/services/websiteHealth/scan';
 import { notifyWebsiteHealthTeams } from '@/services/websiteHealth/teams';
+import {
+  areWebsiteHealthRoutesEnabled,
+  websiteHealthRoutesDisabledResponse,
+} from '@/lib/websiteHealthRoutes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -195,6 +199,8 @@ function buildReportByDateAlertText(
 }
 
 export async function POST(request: NextRequest): Promise<Response> {
+  if (!areWebsiteHealthRoutesEnabled()) return websiteHealthRoutesDisabledResponse();
+
   let body: unknown = {};
   try {
     body = await request.json();

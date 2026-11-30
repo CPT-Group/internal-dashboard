@@ -2,6 +2,10 @@ import { NextRequest } from 'next/server';
 import type { WebsiteHealthSummaryResponse } from '@/types';
 import { runWebsiteHealthScan } from '@/services/websiteHealth/scan';
 import { notifyWebsiteHealthTeams } from '@/services/websiteHealth/teams';
+import {
+  areWebsiteHealthRoutesEnabled,
+  websiteHealthRoutesDisabledResponse,
+} from '@/lib/websiteHealthRoutes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -151,6 +155,8 @@ function buildAllClearText(summary: WebsiteHealthSummaryResponse['summary']): st
 }
 
 export async function GET(request: NextRequest): Promise<Response> {
+  if (!areWebsiteHealthRoutesEnabled()) return websiteHealthRoutesDisabledResponse();
+
   try {
     const sinceDays = parseSinceDays(request.nextUrl.searchParams.get('sinceDays'));
     const summary = await runWebsiteHealthScan({ sinceDays, refreshActiveSites: false });
@@ -173,6 +179,8 @@ export async function GET(request: NextRequest): Promise<Response> {
 }
 
 export async function POST(request: NextRequest): Promise<Response> {
+  if (!areWebsiteHealthRoutesEnabled()) return websiteHealthRoutesDisabledResponse();
+
   let body: unknown = {};
   try {
     body = await request.json();

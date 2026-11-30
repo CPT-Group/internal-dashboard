@@ -1,4 +1,8 @@
 import { sfFetchWithStoredToken } from '@/services/api/salesforceOAuth';
+import {
+  areSalesforceDebugRoutesEnabled,
+  salesforceDebugRoutesDisabledResponse,
+} from '@/lib/salesforceDebugRoutes';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +31,8 @@ interface DescribeField {
  * Not yet consumed by any dashboard UI; available for future use.
  */
 export async function GET() {
+  if (!areSalesforceDebugRoutesEnabled()) return salesforceDebugRoutesDisabledResponse();
+
   const now = Date.now();
   if (cache && now - cache.at < CACHE_TTL_MS) {
     return Response.json({

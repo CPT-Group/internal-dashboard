@@ -1,4 +1,8 @@
 import { sfFetchWithStoredToken } from '@/services/api/salesforceOAuth';
+import {
+  areSalesforceDebugRoutesEnabled,
+  salesforceDebugRoutesDisabledResponse,
+} from '@/lib/salesforceDebugRoutes';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,6 +11,8 @@ export const dynamic = 'force-dynamic';
  * Calls Salesforce /services/oauth2/userinfo to confirm stored token works.
  */
 export async function GET() {
+  if (!areSalesforceDebugRoutesEnabled()) return salesforceDebugRoutesDisabledResponse();
+
   const userinfo = await sfFetchWithStoredToken<Record<string, unknown>>(
     '/services/oauth2/userinfo'
   );

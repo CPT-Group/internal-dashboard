@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { searchIssues } from '@/services/api/jiraService';
 import { notifyImpedimentFlaggedTeamsIfNeeded } from '@/services/jira/impediments';
 import { resolveJiraNamedSearch } from '@/services/jira/namedQueries';
+import { toPublicJiraValue } from '@/services/jira/publicJiraValue';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
 
     await notifyImpedimentFlaggedTeamsIfNeeded(result.issues);
 
-    return Response.json({ success: true, ...result });
+    return Response.json({ success: true, ...result, issues: toPublicJiraValue(result.issues) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Jira search failed';
     return Response.json({ success: false, message }, { status: 500 });
