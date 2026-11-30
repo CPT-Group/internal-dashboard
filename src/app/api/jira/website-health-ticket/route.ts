@@ -10,12 +10,59 @@ import { formatWebsiteHealthPacificDateTime } from '@/lib/formatWebsiteHealthPac
 import type { JiraAdfDoc } from '@/services/api/jiraService';
 import { createIssue } from '@/services/api/jiraService';
 import { authorizeWebsiteHealthTicketRequest } from '@/lib/websiteHealthTicketAuth';
+import { JIRA_ROUTE_ERROR_MESSAGE, logJiraRouteError } from '@/lib/jiraRouteError';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/** Longest piece of caller text that reaches the ticket, and the most rows a body may carry. */
+const TEXT_LIMIT = 500;
+const ROW_LIMIT = 200;
+
+/** The first `length` characters, never ending on half of an emoji or other surrogate pair. */
+function safeSlice(text: string, length: number): string {
+  const cut = text.slice(0, length);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
+
+function clip(text: string): string {
+  return text.length <= TEXT_LIMIT ? text : `${safeSlice(text, TEXT_LIMIT - 1)}…`;
+}
+
+function clipOrNull(text: string | null | undefined): string | null {
+  return typeof text === 'string' ? clip(text) : null;
+}
+
+/** The body with every piece of caller text cut down, so one request cannot put an unbounded blob in a ticket. */
+function withClippedText(body: WebsiteHealthCreateJiraTicketRequest): WebsiteHealthCreateJiraTicketRequest {
+  const site = body.site;
+  return {
+    ...body,
+    runAt: clip(body.runAt),
+    site: {
+      ...site,
+      siteKey: clip(site.siteKey),
+      websiteDbName: clip(site.websiteDbName),
+      cleanClaimsDbName: clip(site.cleanClaimsDbName),
+      deadlineDate: clipOrNull(site.deadlineDate),
+      errorMessage: typeof site.errorMessage === 'string' ? clip(site.errorMessage) : undefined,
+    },
+    missingItems: body.missingItems.slice(0, 10).map((item) => ({
+      ...item,
+      dateReceived: clip(String(item.dateReceived)),
+      email: clipOrNull(item.email),
+    })),
+    webDbIssueItems: body.webDbIssueItems.slice(0, 10).map((item) => ({
+      ...item,
+      dateReceived: clipOrNull(item.dateReceived),
+      reasons: Array.isArray(item.reasons) ? item.reasons.slice(0, 10).map((reason) => clip(String(reason))) : [],
+    })),
+  };
+}
+
 function clampSummary(summary: string): string {
-  return summary.length <= 255 ? summary : `${summary.slice(0, 252)}...`;
+  return summary.length <= 255 ? summary : `${safeSlice(summary, 252)}...`;
 }
 
 function formatScopeLabel(sinceDays: number | null): string {
@@ -100,12 +147,27 @@ function buildDescription(body: WebsiteHealthCreateJiraTicketRequest): JiraAdfDo
   };
 }
 
+/** A list of at most ROW_LIMIT rows, each an object with a numeric `submissionId`. */
+function isRowList(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length > ROW_LIMIT) return false;
+  return value.every((row) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+    const id = (row as { submissionId?: unknown }).submissionId;
+    return typeof id === 'number' && Number.isFinite(id);
+  });
+}
+
 function isBodyShape(value: unknown): value is WebsiteHealthCreateJiraTicketRequest {
   if (!value || typeof value !== 'object') return false;
   const shape = value as Partial<WebsiteHealthCreateJiraTicketRequest>;
   if (!shape.site || typeof shape.site !== 'object') return false;
-  if (!Array.isArray(shape.missingItems)) return false;
-  if (!Array.isArray(shape.webDbIssueItems)) return false;
+  const { siteKey, status, webDbStatus, websiteDbName, cleanClaimsDbName } = shape.site;
+  for (const field of [siteKey, status, webDbStatus, websiteDbName, cleanClaimsDbName]) {
+    if (typeof field !== 'string') return false;
+  }
+  const counts = [shape.site.webDbIssueCount, shape.site.missingCount, shape.site.submittedOnlineCount, shape.site.matchedInCleanClaimsCount];
+  if (!counts.every((count) => typeof count === 'number' && Number.isFinite(count))) return false;
+  if (!isRowList(shape.missingItems) || !isRowList(shape.webDbIssueItems)) return false;
   if (!(shape.sinceDays === null || typeof shape.sinceDays === 'number')) return false;
   return typeof shape.runAt === 'string';
 }
@@ -129,19 +191,20 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
 
   try {
+    const body = withClippedText(payload);
     const projectKey = process.env.WEBSITE_HEALTH_JIRA_PROJECT_KEY?.trim() || 'NOVA';
     // Default to Task because NOVA Bug currently enforces additional required
     // custom fields that are not available from Website Health payload alone.
     const issueTypeName = process.env.WEBSITE_HEALTH_JIRA_ISSUE_TYPE?.trim() || 'Task';
     const summary = clampSummary(
-      `[Website Health] ${payload.site.siteKey} ${payload.site.status.toUpperCase()} / Web DB ${payload.site.webDbStatus.toUpperCase()}`
+      `[Website Health] ${body.site.siteKey} ${body.site.status.toUpperCase()} / Web DB ${body.site.webDbStatus.toUpperCase()}`
     );
 
     const created = await createIssue({
       projectKey,
       issueTypeName,
       summary,
-      description: buildDescription(payload),
+      description: buildDescription(body),
       labels: ['website-health', 'auto-created'],
     });
 
@@ -154,8 +217,8 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     return Response.json(response);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to create Jira ticket.';
-    return Response.json({ ok: false, message }, { status: 500 });
+    logJiraRouteError('website-health-ticket', error);
+    return Response.json({ ok: false, message: JIRA_ROUTE_ERROR_MESSAGE }, { status: 500 });
   }
 }
 

@@ -15,7 +15,7 @@ function withoutSecrets(text: string): string {
   return known.replace(TOKEN_SHAPED, '<token>').replace(EMAIL_ADDRESS, '<email>');
 }
 
-export function logJiraRouteError(route: 'search' | 'transitions' | 'worklogs-today', error: unknown): void {
+export function logJiraRouteError(route: 'search' | 'transitions' | 'worklogs-today' | 'website-health-ticket', error: unknown): void {
   const detail = error instanceof Error ? error.message : String(error);
   console.error(`[jira/${route}] request failed: ${withoutSecrets(detail).slice(0, LOG_DETAIL_LIMIT)}`);
 }
