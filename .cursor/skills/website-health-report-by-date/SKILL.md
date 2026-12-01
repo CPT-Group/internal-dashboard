@@ -90,5 +90,5 @@ If the user asks for an artifact, save the raw JSON response under `kyleOutput/w
 ## Required environment
 
 - `DB_SERVER` / `DB_USER` / `DB_PASSWORD` / `DB_PORT` (2K16 CleanClaims).
-- `PROD_DB_SERVER` / `PROD_DB_USER` / `PROD_DB_PASSWORD` / `PROD_DB_PORT` (10.0.0.5 website Submissions).
+- `PROD_DB_SERVER` / `PROD_DB_USER` / `PROD_DB_PASSWORD` / `PROD_DB_PORT` (the website SQL server website Submissions).
 - `WEBSITE_HEALTH_TEAMS_WEBHOOK_URL` (only when `notify: true`).

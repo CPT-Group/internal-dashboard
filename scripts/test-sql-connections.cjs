@@ -20,7 +20,7 @@ function poolConfigFromEnv(prefix) {
   const user = process.env[`${prefix}USER`];
   const password = process.env[`${prefix}PASSWORD`];
   const portRaw = process.env[`${prefix}PORT`];
-  const label = isProd ? 'PROD (10.0.0.5 / interactive-site)' : 'CPT2K16 (DB_*)';
+  const label = isProd ? 'PROD (the website SQL server / interactive-site)' : 'CPT2K16 (DB_*)';
 
   const missing = [];
   if (!server) missing.push(`${prefix}SERVER`);

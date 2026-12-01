@@ -896,7 +896,7 @@ export const WebsiteHealthDashboard = () => {
       <section className={styles.header}>
         <div>
           <ThemeCycleHitTarget variant="title">Website Health</ThemeCycleHitTarget>
-          <p>Read-only downloader integrity checks: submissions on 10.0.0.5 vs CleanClaims on 2K16.</p>
+          <p>Read-only downloader integrity checks: submissions on the website SQL server vs CleanClaims on 2K16.</p>
         </div>
         <div className={styles.controls}>
           <Dropdown

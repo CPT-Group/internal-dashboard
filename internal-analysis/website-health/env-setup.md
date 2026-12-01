@@ -22,7 +22,7 @@ DB_PASSWORD="get-from-secure-source"
 DB_PORT="1433"
 
 # Production website SQL server (where website Submissions DBs live)
-PROD_DB_SERVER="10.0.0.5"
+PROD_DB_SERVER="your-website-sql-host"
 PROD_DB_DATABASE="CPTMaster"
 PROD_DB_USER="your-prod-sql-user"
 PROD_DB_PASSWORD="get-from-secure-source"
@@ -35,7 +35,7 @@ WEBSITE_HEALTH_TEAMS_WEBHOOK_URL="https://...incoming-webhook-url..."
 ## What each server is used for
 
 - `DB_SERVER` (`CPT2K16`): `CPTMaster` mapping lookup and `CleanClaims` target checks.
-- `PROD_DB_SERVER` (`10.0.0.5`): website `Submissions` source checks.
+- `PROD_DB_SERVER` (`website-sql-host`): website `Submissions` source checks.
 
 ## Minimum access required
 

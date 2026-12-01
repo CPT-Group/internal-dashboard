@@ -4,7 +4,7 @@
 
 Build a **responsive (mobile-first)** dashboard page at `/website-health` that detects downloader sync misses between:
 
-- Production website DBs on `10.0.0.5` (`Submissions`)
+- Production website DBs on `website-sql-host` (`Submissions`)
 - Related 2K16 DBs (`CleanClaims`)
 
 This page is **not TV-focused** and should remain independent from existing TV dashboard conventions.
@@ -13,7 +13,7 @@ This page is **not TV-focused** and should remain independent from existing TV d
 
 For each monitored website/database pair:
 
-1. In website DB (`10.0.0.5`), identify records where `DateReceived IS NOT NULL` (submitted online).
+1. In website DB (`website-sql-host`), identify records where `DateReceived IS NOT NULL` (submitted online).
 2. For each submitted record, verify a corresponding row exists in `CleanClaims` in the mapped 2K16 DB.
 3. Missing `CleanClaims` rows are discrepancies (downloader misses).
 
@@ -27,7 +27,7 @@ On CPT2K16, the active case list is sourced from:
 Relevant columns discovered:
 
 - `CaseName` (display label for UI)
-- `WebServerDBName` (website DB name on `10.0.0.5`)
+- `WebServerDBName` (website DB name on `website-sql-host`)
 - `SQLName` (2K16 clean-claims DB name)
 - `Active` (bit flag; `1` = active case)
 - `LastRan` (last downloader run timestamp for this case entry)
@@ -90,7 +90,7 @@ Current implementation shape in repo:
 
 - Use `mssql` server-side only.
 - Use environment-driven pool configs:
-  - `PROD_DB_*` for `10.0.0.5` base access
+  - `PROD_DB_*` for `website-sql-host` base access
   - `DB_*` for 2K16 base access
 - For each site pair:
   - Run read-only query on website DB for submitted items.
