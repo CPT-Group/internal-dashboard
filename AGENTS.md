@@ -199,6 +199,11 @@ Authoritative list is **`.gitignore`**; common entries include:
 
 You may have **additional** gitignored root folders on disk for local experiments; treat `.gitignore` + an explicit directory listing as the source of truth, not repo search alone.
 
+**Secrets policy:** see **[`docs/secrets-and-auth-policy.md`](docs/secrets-and-auth-policy.md)** — no
+secret value in code, config, Terraform state, or Jira; Key Vault references only; sign-in required
+on all internal pages/APIs (states the target; `src/middleware.ts` does not yet enforce it on every
+route — read that doc before assuming a new route is covered).
+
 ### Working tree hygiene (agents)
 
 **Do not leave the tracked repo dirty.** Only modify **versioned app/tooling code** when the user asked for a product change. Everything else stays **gitignored** or gets reverted before you finish.
