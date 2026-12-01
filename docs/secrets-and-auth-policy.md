@@ -1,4 +1,4 @@
-# Secrets handling and sign-in policy
+# Secrets handling and data-exposure policy
 
 Written after a leaked Entra client secret (func-mulesoftservicecloud-prod, keyId `2d218b69`,
 deleted 2026-11-26) was found in multiple places — the live app setting, the prd Terraform state,
@@ -35,16 +35,32 @@ policy going forward so the same shape of leak does not repeat, here or in a sib
   value is readable by anyone with portal/CLI read access to that one resource, with no audit trail
   tied to Key Vault's own access logging.
 
-## Sign-in required on all internal pages and APIs
+## A route must never return more than its page displays
 
-Every internal-dashboard page and API route is intended to require Microsoft Entra sign-in before
-serving a response. **As of this writing, that is not yet universally enforced** — `src/middleware.ts`
-currently gates only the `/cursor-analytics` and `/api/cursor-analytics` paths (see its `matcher`
-config), and most other routes under `src/app/api/**` have no auth check of their own. Closing that
-gap for every route is tracked separately; this section states the target policy so new routes are
-built against it rather than against today's narrower default. **A new route must not assume it is
-covered by middleware just because another route under a similar path is** — check `src/middleware.ts`'s
-own `matcher` and add explicit coverage, or add a per-route session check, before shipping.
+**Corrected 2026-12-01 (Kyle, ~12:35 PM PST), replacing an earlier draft of this section that said
+"sign-in required on everything."** Kyle's ruling: a **public** page is allowed to exist without
+sign-in, and its API is allowed to exist without sign-in too — *"it's allowed to see the data that's
+on the screen ... why do we have to gate it when the public stuff is empty."* Gating is not about
+whether a route requires a login; it is about whether a route's **response** ever contains more than
+what that page's **UI actually renders**.
+
+- **A public (unauthenticated) route is fine when its response is scoped to exactly the fields the
+  public page displays — nothing more.** If the page shows a name and a status, the API backing it
+  must not also return an email address, an internal id, or any other field the page never renders,
+  even if that field "seems harmless." Over-fetching is the defect, not the absence of a login.
+- **A secret, credential, or anything genuinely sensitive is never reachable from a public route,
+  period** — this is unconditional and does not depend on what the page displays. The "respond with
+  only what's on screen" rule narrows exposure for ordinary data; it is not a carve-out for secrets.
+- **Sign-in is required exactly when a route's response would otherwise exceed what an unauthenticated
+  viewer is meant to see** — i.e. when the data is not meant to be public at all, not merely "not yet
+  rendered by this particular page." A route that happens to return more than the current page shows
+  needs either (a) its response trimmed to match the page, or (b) a sign-in gate, whichever actually
+  reflects what that data is.
+- Before shipping a new route, or before gating/ungating an existing one, check what it ACTUALLY
+  returns against what its page ACTUALLY renders — do not assume either one from the other's name.
+  [PR #41](https://github.com/CPT-Group/internal-dashboard/pull/41) (TV-session gating for the Jira
+  routes) is on hold pending this same clarification — check its current state before assuming those
+  routes are, or should be, gated.
 
 ## If you find a leaked secret
 

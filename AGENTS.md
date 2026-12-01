@@ -199,10 +199,10 @@ Authoritative list is **`.gitignore`**; common entries include:
 
 You may have **additional** gitignored root folders on disk for local experiments; treat `.gitignore` + an explicit directory listing as the source of truth, not repo search alone.
 
-**Secrets policy:** see **[`docs/secrets-and-auth-policy.md`](docs/secrets-and-auth-policy.md)** — no
-secret value in code, config, Terraform state, or Jira; Key Vault references only; sign-in required
-on all internal pages/APIs (states the target; `src/middleware.ts` does not yet enforce it on every
-route — read that doc before assuming a new route is covered).
+**Secrets and data-exposure policy:** see **[`docs/secrets-and-auth-policy.md`](docs/secrets-and-auth-policy.md)**
+— no secret value in code, config, Terraform state, or Jira; Key Vault references only; a route's
+response must never exceed what its page actually displays, and a secret is never reachable from a
+public route regardless of what the page shows. Read it before shipping or gating a new route.
 
 ### Working tree hygiene (agents)
 

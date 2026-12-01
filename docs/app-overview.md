@@ -59,7 +59,7 @@ Open [http://localhost:3333](http://localhost:3333) after `npm run dev`.
 - `docs/theme-system.md` – Theme tokens and usage.
 - `docs/data-architecture.md` – JSON-driven data sources.
 - `docs/jira-ticket-schema.md` – Jira issue shape for NOVA.
-- `docs/secrets-and-auth-policy.md` – No secrets in code/config/state/Jira; Key Vault references only; sign-in required on all internal pages/APIs.
+- `docs/secrets-and-auth-policy.md` – No secrets in code/config/state/Jira; Key Vault references only; a route's response must never exceed what its page displays.
 - `CHANGELOG.md` – Version history.
 
 ## Summary

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **API hardening**: Jira search results return people as display name and account id only; the GitHub webhook refuses deliveries unless `GITHUB_WEBHOOK_SECRET` is set; all responses send `X-Robots-Tag: noindex`; the Website Health routes are off unless `WEBSITE_HEALTH_ROUTES_ENABLED=true`, and the `/api/sf/*` routes unless `SALESFORCE_DEBUG_ROUTES_ENABLED=true`.
-- **Secrets and auth policy documented**: added `docs/secrets-and-auth-policy.md` — no secret value in code, config, Terraform state, or Jira; Key Vault references only; sign-in required on all internal pages/APIs (the policy's target state; `src/middleware.ts` currently gates only `/cursor-analytics`, a gap tracked separately).
+- **Secrets and data-exposure policy documented**: added `docs/secrets-and-auth-policy.md` — no secret value in code, config, Terraform state, or Jira; Key Vault references only; a route's response must never exceed what its page displays (not a blanket sign-in requirement — Kyle's 2026-12-01 ruling); a secret is never reachable from a public route regardless of what the page shows.
 
 ### Added
 
