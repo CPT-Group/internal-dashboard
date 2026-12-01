@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import { JIRA_ROUTE_ERROR_MESSAGE, logJiraRouteError } from '@/lib/jiraRouteError';
 import { searchIssues } from '@/services/api/jiraService';
-import { notifyImpedimentFlaggedTeamsIfNeeded } from '@/services/jira/impediments';
 import { resolveJiraNamedSearch } from '@/services/jira/namedQueries';
-import { toPublicJiraValue } from '@/services/jira/publicJiraValue';
+import { toDisplayIssue } from '@/services/jira/displayIssue';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -29,9 +28,9 @@ export async function GET(request: NextRequest) {
       fields: resolved.fields,
     });
 
-    await notifyImpedimentFlaggedTeamsIfNeeded(result.issues);
-
-    return Response.json({ success: true, ...result, issues: toPublicJiraValue(result.issues) });
+    // Only the display fields leave the server (services/jira/displayIssue.ts). A public GET has no side effect: the Teams impediment
+    // alert that used to be posted from here was removed (it was never configured in production).
+    return Response.json({ success: true, ...result, issues: result.issues.map(toDisplayIssue) });
   } catch (error) {
     logJiraRouteError('search', error);
     return Response.json({ success: false, message: JIRA_ROUTE_ERROR_MESSAGE }, { status: 500 });

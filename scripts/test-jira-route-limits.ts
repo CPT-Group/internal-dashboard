@@ -18,6 +18,7 @@ import {
 import { GET as searchGET } from '../src/app/api/jira/search/route';
 import { GET as transitionsGET } from '../src/app/api/jira/transitions/route';
 import { GET as worklogsGET } from '../src/app/api/jira/worklogs-today/route';
+import { resetTransitionCachesForTest } from '../src/services/jira/transitionAccess';
 
 const DUMMY_JIRA_HOST = 'jira.route-test.invalid';
 const GENERIC = 'Jira request failed.';
@@ -28,11 +29,13 @@ const UPSTREAM_DETAIL =
 process.env.JIRA_BASE_URL = `https://${DUMMY_JIRA_HOST}`;
 process.env.KYLE_EMAIL = 'route-test@example.invalid';
 process.env.KYLE_JIRA_TOKEN = 'route-test-dummy-token';
-delete process.env.JIRA_IMPEDIMENTS_TEAMS_WEBHOOK_URL;
 
 const asked: string[] = [];
 let jiraFails = false;
-globalThis.fetch = (async (input: RequestInfo | URL): Promise<Response> => {
+// The tickets on the boards right now: the server asks the boards' own searches and answers `transitions` only for these (Kyle, 12/1/2026).
+const BOARD_KEYS = ['CM-1', 'CM-7', 'OPRD-1', 'OPRD-3', 'OPRD-7'];
+const BOARD_JQLS = new Set([JIRA_OPERATIONAL_JQL_OPEN, JIRA_OPERATIONAL_JQL_LANDED_LAST_14, JIRA_OPERATIONAL_JQL_CLOSED_TODAY]);
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
   assert.equal(url.host, DUMMY_JIRA_HOST);
   asked.push(url.pathname);
@@ -41,6 +44,9 @@ globalThis.fetch = (async (input: RequestInfo | URL): Promise<Response> => {
     return Response.json({
       values: [{ created: '2026-01-02T03:04:05.000-0800', items: [{ field: 'status', fromString: 'New', toString: 'To Do' }] }],
     });
+  }
+  if (url.pathname.endsWith('/search/jql') && typeof init?.body === 'string' && BOARD_JQLS.has(JSON.parse(init.body).jql as string)) {
+    return Response.json({ issues: BOARD_KEYS.map((key) => ({ key, fields: { project: { key: key.split('-')[0] } } })), isLast: true });
   }
   return Response.json({ issues: [], isLast: true });
 }) as typeof fetch;
@@ -57,6 +63,7 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
   asked.length = 0;
   logged.length = 0;
   jiraFails = false;
+  resetTransitionCachesForTest();
   try {
     await fn();
     passed += 1;
@@ -72,7 +79,9 @@ const transitions = async (keys: string) => {
   const res = await transitionsGET(get(`/api/jira/transitions?keys=${encodeURIComponent(keys)}`));
   return { status: res.status, body: (await res.json()) as { success: boolean; transitions?: Record<string, string> } };
 };
-const askedKeys = () => asked.map((path) => path.split('/').at(-2)).sort();
+/** The tickets Jira was asked a changelog for (the board searches are not counted: they are the server's own). */
+const changelogPaths = () => asked.filter((path) => path.endsWith('/changelog'));
+const askedKeys = () => changelogPaths().map((path) => path.split('/').at(-2)).sort();
 
 /** Every project a JQL string names, from `project = X` and `project IN (X, Y)`. */
 function projectsNamed(jql: string): string[] {
@@ -121,13 +130,13 @@ async function main(): Promise<void> {
     });
   }
 
-  await test('transitions: a key from any other project gets an empty answer, and Jira is never asked', async () => {
+  await test('transitions: a key from any other project gets an empty answer, and no changelog is ever asked for it', async () => {
     for (const key of ['MAIL-1', 'NOVA-1', 'HR-12', 'CMX-1', 'OPRDX-1', 'XCM-1']) {
       const { status, body } = await transitions(key);
       assert.equal(status, 200, key);
       assert.deepEqual(body.transitions, {}, key);
     }
-    assert.deepEqual(asked, []);
+    assert.deepEqual(changelogPaths(), []);
   });
 
   await test("transitions: in a mixed batch only the boards' keys are looked up", async () => {
@@ -138,7 +147,7 @@ async function main(): Promise<void> {
 
   await test('transitions: a malformed key is still refused', async () => {
     assert.equal((await transitions('CM-1,../x')).status, 400);
-    assert.deepEqual(asked, []);
+    assert.deepEqual(asked, [], 'refused before any Jira call, the board searches included');
   });
 
   // The boards ask for dates with keys from these three searches, leaving NOVA out (operationalJiraStore).

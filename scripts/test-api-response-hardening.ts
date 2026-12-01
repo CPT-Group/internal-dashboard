@@ -34,7 +34,6 @@ for (const key of [
   SALESFORCE_FLAG,
   WEBHOOK_SECRET,
   'GITHUB_WEBHOOK_CPT_GROUP',
-  'JIRA_IMPEDIMENTS_TEAMS_WEBHOOK_URL',
   'PROD_DB_SERVER',
   'PROD_DB_USER',
   'PROD_DB_PASSWORD',
@@ -144,7 +143,8 @@ async function main(): Promise<void> {
     assert.deepEqual(fields.assignee, { accountId: 'acct-1', displayName: 'Person 1' });
     assert.deepEqual(fields.reporter, { accountId: 'acct-2', displayName: 'Person 2' });
     assert.deepEqual(fields.customfield_10193, { accountId: 'acct-3', displayName: 'Person 3' });
-    assert.deepEqual(fields.watchers, [{ accountId: 'acct-4', displayName: 'Person 4' }]);
+    // A field the screens do not use is not sent at all (Kyle, 12/1/2026: the response is exactly the display fields).
+    assert.ok(!('watchers' in fields), 'an unused field is not sent');
     assert.doesNotMatch(JSON.stringify(body), /example\.invalid\/a\.png|@example\.invalid|timeZone|accountType/);
     // Everything that is not a person is left alone.
     assert.equal(body.issues[0].key, 'NOVA-1');

@@ -46,6 +46,7 @@ import {
   WEBSITE_HEALTH_TICKET_SECRET_ENV,
   WEBSITE_HEALTH_TICKET_SECRET_HEADER,
 } from '../src/lib/websiteHealthTicketAuth';
+import { resetTransitionCachesForTest } from '../src/services/jira/transitionAccess';
 import { GET as jiraSearchGET } from '../src/app/api/jira/search/route';
 import { GET as salesforceQueryGET } from '../src/app/api/salesforce/query/route';
 import { GET as salesforceDiscoverGET } from '../src/app/api/salesforce/discover/route';
@@ -57,7 +58,6 @@ import { GET as jiraWorklogsTodayGET } from '../src/app/api/jira/worklogs-today/
 
 const DUMMY_JIRA_HOST = 'jira.route-test.invalid';
 const ENV_TO_CLEAR = [
-  'JIRA_IMPEDIMENTS_TEAMS_WEBHOOK_URL',
   'SALESFORCE_DEBUG_ROUTES_ENABLED',
   'SF_CLIENT_ID',
   'SF_CLIENT_SECRET',
@@ -82,7 +82,7 @@ interface RecordedCall {
 }
 
 const recordedCalls: RecordedCall[] = [];
-let nextJiraResponse: () => Response = () => Response.json({ issues: [], isLast: true });
+let nextJiraResponse: (url?: URL) => Response = () => Response.json({ issues: [], isLast: true });
 
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -91,7 +91,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promis
   if (new URL(url).host !== DUMMY_JIRA_HOST) {
     throw new Error(`Unexpected network call in test: ${new URL(url).host}`);
   }
-  return nextJiraResponse();
+  return nextJiraResponse(new URL(url));
 }) as typeof fetch;
 
 function resetCalls(): void {
@@ -452,11 +452,16 @@ async function main(): Promise<void> {
     assert.equal(recordedCalls.length, 0);
   });
 
-  await test('transitions: valid CM/OPRD keys still reach Jira changelog (control)', async () => {
-    nextJiraResponse = () => Response.json({ values: [] });
+  await test('transitions: valid board CM/OPRD keys still reach Jira changelog (control)', async () => {
+    resetTransitionCachesForTest();
+    // The server asks the boards' own searches which tickets are on a board (Kyle, 12/1/2026), then the changelog of each requested one.
+    nextJiraResponse = (url) =>
+      url?.pathname.endsWith('/search/jql')
+        ? Response.json({ issues: [{ key: 'CM-123', fields: { project: { key: 'CM' } } }, { key: 'OPRD-45', fields: { project: { key: 'OPRD' } } }], isLast: true })
+        : Response.json({ values: [] });
     const res = await jiraTransitionsGET(transitionsRequest('CM-123,OPRD-45'));
     assert.equal(res.status, 200);
-    const paths = recordedCalls.map((c) => new URL(c.url).pathname).sort();
+    const paths = recordedCalls.map((c) => new URL(c.url).pathname).filter((p) => p.endsWith('/changelog')).sort();
     assert.deepEqual(paths, ['/rest/api/3/issue/CM-123/changelog', '/rest/api/3/issue/OPRD-45/changelog']);
   });
 

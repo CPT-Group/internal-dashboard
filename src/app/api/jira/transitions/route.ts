@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
-import { getTransitionDatesFromNew } from '@/services/api/jiraService';
-import { JIRA_TRANSITIONS_PROJECTS } from '@/constants';
+import { TRANSITIONS_MAX_KEYS_PER_REQUEST } from '@/constants';
+import { getBoardTransitionDates } from '@/services/jira/transitionAccess';
 import { JIRA_ROUTE_ERROR_MESSAGE, logJiraRouteError } from '@/lib/jiraRouteError';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,8 @@ const JIRA_ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 
 /**
  * GET /api/jira/transitions?keys=CM-123,CM-456,...
- * Only keys from `JIRA_TRANSITIONS_PROJECTS` are looked up; any other key is left out of the answer.
+ * Only tickets that are on a board right now are answered (the server asks the boards' own queries; see services/jira/transitionAccess.ts);
+ * any other key is left out of the answer and costs no Jira call. Few keys per request, and answers are remembered.
  * Returns a map of issueKey → ISO date string for when each issue
  * transitioned FROM "New" status (first occurrence).
  */
@@ -33,9 +34,9 @@ export async function GET(request: NextRequest) {
       return Response.json({ success: true, transitions: {} });
     }
 
-    if (keys.length > 200) {
+    if (keys.length > TRANSITIONS_MAX_KEYS_PER_REQUEST) {
       return Response.json(
-        { success: false, message: 'Max 200 keys per request' },
+        { success: false, message: `Max ${String(TRANSITIONS_MAX_KEYS_PER_REQUEST)} keys per request` },
         { status: 400 }
       );
     }
@@ -47,9 +48,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // A key from another project is skipped, not refused, so one stray key cannot blank a board.
-    const boardKeys = keys.filter((key) => JIRA_TRANSITIONS_PROJECTS.has(key.slice(0, key.indexOf('-'))));
-    const dateMap = await getTransitionDatesFromNew(boardKeys);
+    // A key that is not on a board is skipped, not refused, so one stray key cannot blank a board.
+    const dateMap = await getBoardTransitionDates(keys);
     const transitions: Record<string, string> = {};
     for (const [key, date] of dateMap) {
       transitions[key] = date;

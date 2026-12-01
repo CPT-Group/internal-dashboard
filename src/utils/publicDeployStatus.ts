@@ -11,8 +11,8 @@ import type {
 import { deriveEnvironmentSnapshots } from '@/utils/deriveDeployEnvironmentSnapshots';
 
 const NOVA_KEY = /\bNOVA-\d+\b/gi;
-/** Lane wording the server writes itself (githubDeployLaneSnapshots), not taken from a run. */
-const SERVER_LANE_TEXT = /^(Dev|Tst|Stg|Prod) deployment( · run link missing)?$/;
+/** Lane wording the server writes itself (githubDeployLaneSnapshots, and the API ERR line of deriveEnvironmentSnapshots), not taken from a run. */
+const SERVER_LANE_TEXT = /^((Dev|Tst|Stg|Prod) deployment( · run link missing)?|Deployments API( \d{3}| error))$/;
 const PULL_REQUEST_LABEL = /^#\d+$/;
 
 /** The NOVA keys named in `text`, upper case, once each; null when it names none. */
@@ -39,16 +39,20 @@ function publicSnapshot(snapshot: GitHubDeployLaneSnapshot): GitHubDeployLaneSna
  * The row as sent to the browser. The input is not modified.
  *
  * The screen can work a lane out from a run's branch and title, which are about to be removed. So every lane it
- * would work out that way is worked out here first, from the full data, and sent as a lane snapshot. Lanes a
- * repository does not have, and lanes whose Deployments read failed, are decided without runs and are left to
- * the screen.
+ * would work out that way is worked out here first, from the full data, and sent as a lane snapshot, including the API ERR
+ * lanes of a failed Deployments read. Lanes a repository does not have are decided without runs and are left to the screen.
  */
 export function toPublicDeployRow(row: GitHubDeployWorkflowStatus): GitHubDeployWorkflowStatus {
   if (row.isPlaceholder) return row;
 
+  // The GitHub Deployments diagnostic (HTTP status, count) is not sent (Kyle, 12/1/2026). What the screen did with it, an API ERR lane
+  // reading "Deployments API 403", is worked out below like every other lane and sent as a lane snapshot instead.
+  const { deploymentsDiag: _diagNotSent, ...rowWithoutDiag } = row;
+  void _diagNotSent;
+
   const lanes: NonNullable<GitHubDeployWorkflowStatus['laneSnapshots']> = { ...row.laneSnapshots };
   for (const env of deriveEnvironmentSnapshots(row)) {
-    if (lanes[env.key] || env.state === 'na' || env.state === 'api_error') continue;
+    if (lanes[env.key] || env.state === 'na') continue;
     lanes[env.key] = {
       lane: env.key,
       state: env.state,
@@ -62,7 +66,7 @@ export function toPublicDeployRow(row: GitHubDeployWorkflowStatus): GitHubDeploy
   }
 
   return {
-    ...row,
+    ...rowWithoutDiag,
     laneSnapshots: Object.fromEntries(
       Object.entries(lanes).map(([lane, snapshot]) => [lane, publicSnapshot(snapshot)])
     ) as GitHubDeployWorkflowStatus['laneSnapshots'],

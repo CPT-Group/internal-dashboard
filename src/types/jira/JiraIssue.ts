@@ -91,6 +91,7 @@ export interface JiraIssueFields {
 export interface JiraIssue {
   id: string;
   key: string;
-  self: string;
+  /** Jira REST link. Present on the server's full issue; the routes anyone can call do not send it (nothing on screen reads it). */
+  self?: string;
   fields: JiraIssueFields;
 }

@@ -105,6 +105,8 @@ async function main(): Promise<void> {
       const text = JSON.stringify(toPublicDeployRow(build()));
       for (const word of SECRET_WORDS) assert.ok(!text.includes(word), `still contains ${word}`);
       assert.ok(!/"headBranch":"|"actorLogin":"|"branch":"/.test(text), 'a branch or username field is still filled');
+      // Kyle, 12/1/2026: no GitHub API diagnostics leave the server either (the screen's API ERR text is decided on the server).
+      assert.ok(!text.includes('deploymentsDiag'), 'the GitHub Deployments diagnostic is still sent');
     });
 
     await test(`${name}: every lane reads the same on screen as before`, () => {
@@ -112,6 +114,19 @@ async function main(): Promise<void> {
       assert.deepEqual(onScreen(toPublicDeployRow(source)), onScreen(source));
     });
   }
+
+  await test('a failed Deployments read: the lanes it affects still say "Deployments API <status>" (API ERR), decided on the server', () => {
+    const failed = ROWS.find(([name]) => name === 'a failed Deployments read')?.[1]();
+    assert.ok(failed);
+    const out = toPublicDeployRow(failed);
+    assert.ok(!('deploymentsDiag' in out));
+    const api = deriveEnvironmentSnapshots(out).filter((env) => env.state === 'api_error');
+    assert.ok(api.length > 0, 'there is an API ERR lane (the control: this row really failed)');
+    for (const env of api) assert.equal(env.triggerText, 'Deployments API 403');
+    // and with a different status the wording follows it
+    const other = toPublicDeployRow({ ...failed, deploymentsDiag: { ok: false, status: 0, count: 0 } });
+    for (const env of deriveEnvironmentSnapshots(other).filter((e) => e.state === 'api_error')) assert.equal(env.triggerText, 'Deployments API error');
+  });
 
   await test('CONTROL: just deleting the branch and title would change what the screen says', () => {
     const source = azfRow();
@@ -205,6 +220,9 @@ async function main(): Promise<void> {
       // Control: the run data did flow through.
       assert.match(text, /NOVA-77/);
       for (const word of SECRET_WORDS) assert.ok(!text.includes(word), `the response contains ${word}`);
+      // No credential kind and no API diagnostics (Kyle, 12/1/2026).
+      assert.ok(!text.includes('tokenUsed') && !text.includes('deploymentsDiag'), 'the response names a credential kind or API diagnostics');
+      assert.deepEqual(Object.keys(JSON.parse(text) as object).sort(), ['cacheAgeMs', 'ok', 'repos', 'source']);
     } finally {
       globalThis.fetch = realFetch;
       delete process.env.GITHUB_DEPLOY_READ_TOKEN;

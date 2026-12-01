@@ -16,6 +16,13 @@ export const JIRA_OPERATIONAL_PROJECTS = ['CM', 'OPRD', 'NOVA'] as const;
  * Projects `/api/jira/transitions` answers for: the board projects without NOVA, because the boards ask for
  * "left New" dates for non-NOVA tickets only (stores/operationalJiraStore.ts).
  */
+/**
+ * Most issue keys one `/api/jira/transitions` request may carry (the boards' client splits larger lists into several requests, which
+ * returns the same data). Low on purpose: with the board-only rule and the answer cache, a caller cannot use the route to multiply
+ * Jira calls (see services/jira/transitionAccess.ts).
+ */
+export const TRANSITIONS_MAX_KEYS_PER_REQUEST = 50;
+
 export const JIRA_TRANSITIONS_PROJECTS: ReadonlySet<string> = new Set<string>(
   JIRA_OPERATIONAL_PROJECTS.filter((project) => project !== 'NOVA')
 );

@@ -5,7 +5,7 @@
 
 import type { JiraIssue } from '@/types';
 import type { JiraNamedQueryName, JiraNamedQueryParams } from '@/constants';
-import { JIRA_SEARCH_MAX_RESULTS } from '@/constants';
+import { JIRA_SEARCH_MAX_RESULTS, TRANSITIONS_MAX_KEYS_PER_REQUEST } from '@/constants';
 
 export interface JiraSearchClientResult {
   issues: JiraIssue[];
@@ -17,15 +17,15 @@ export interface WorkHoursTodayData {
   byIssueByAuthorSeconds: Map<string, Map<string, number>>;
 }
 
-/** The /api/jira/transitions route caps each request at 200 issue keys. */
-const JIRA_TRANSITIONS_MAX_KEYS_PER_REQUEST = 200;
+/** The /api/jira/transitions route caps each request at this many issue keys. */
+const JIRA_TRANSITIONS_MAX_KEYS_PER_REQUEST = TRANSITIONS_MAX_KEYS_PER_REQUEST;
 
 /**
  * Fetch transition dates (FROM "New") for a set of issue keys.
  * Returns a map of issueKey → ISO date string.
  *
- * The endpoint caps each request at 200 keys, so we chunk (the tracked-ticket count can exceed
- * 200) and fetch batches concurrently, then merge. This is data-identical to a single request:
+ * The endpoint caps each request at a few dozen keys, so we chunk (the tracked-ticket count can exceed
+ * that) and fetch batches concurrently, then merge. This is data-identical to a single request:
  * each key's transition date is independent, and merging the per-batch maps yields exactly the
  * same key→date set.
  */

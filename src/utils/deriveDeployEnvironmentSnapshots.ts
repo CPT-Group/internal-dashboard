@@ -79,6 +79,19 @@ function snapshotToEnvironmentSnapshot(
   label: string,
   snapshot: GitHubDeployLaneSnapshot
 ): EnvironmentSnapshot {
+  // An API ERR lane (a failed Deployments read, worked out on the server) has no times to age: it is shown as it is, never as idle.
+  if (snapshot.state === 'api_error') {
+    return {
+      key: lane,
+      label,
+      state: 'api_error',
+      branch: null,
+      triggerText: snapshot.triggerText,
+      createdAt: null,
+      updatedAt: null,
+      deployVersionLabel: null,
+    };
+  }
   const updatedAt = snapshot.updatedAt ?? snapshot.createdAt;
   const isActive = snapshot.state === 'running' || snapshot.state === 'queued';
   // Active deploys are never aged out; completed ones age to idle past the window.

@@ -84,12 +84,6 @@ cp .env.example .env.local   # then fill in credentials (see AGENTS.md)
 
 Copy **`.env.example`** to **`.env.local`** and add credentials. Jira TV dashboards need `KYLE_EMAIL` and `KYLE_JIRA_TOKEN`; SQL-backed features need `DB_*` / `PROD_DB_*`. The UI starts without secrets, but live data routes will be empty or error until env is set.
 
-Impediment Teams alerts can optionally mention a specific user when using a Teams Incoming Webhook Adaptive Card payload:
-
-- `JIRA_IMPEDIMENTS_TEAMS_WEBHOOK_URL`: Teams Incoming Webhook URL used by `/api/jira/search` impediment notifications.
-- `JIRA_IMPEDIMENTS_TEAMS_MENTION_USER_ID`: mention target identity (Microsoft Entra Object ID or UPN) for true Teams @mention rendering.
-- `JIRA_IMPEDIMENTS_TEAMS_MENTION_USER_NAME`: optional display name for mention token (defaults to `Brandon Fay`).
-- `JIRA_IMPEDIMENTS_TEAMS_MENTION_LABEL`: plain-text fallback label when mention ID is not configured (defaults to `@Brandon Fay`).
 
 ### Development
 
@@ -201,6 +195,17 @@ Example:
   tooltipPosition="left"
 />
 ```
+
+### What the public routes return (display fields only)
+
+The dashboard's data routes are public (the TV screens call them from the browser), so each returns only what the screens display and nothing a caller can widen (Kyle, 12/1/2026):
+
+- **`GET /api/jira/search`** sends each issue as an explicit allowlist (`src/services/jira/displayIssue.ts`): key, id, summary, status (and category), project, issue type, priority, assignee / reporter / Tech Owner as account id + display name, components (id, name), created, updated, due and resolution dates, the Flagged and NOVA Components fields. No Jira REST links, icons, avatars, `expand`, admin description text, and nothing Jira might send that was not asked for (description, comments, attachments, rendered fields, changelog). It has **no side effects**.
+- **`GET /api/jira/transitions?keys=`** answers only for tickets that are on a board right now (the server asks the boards' own searches, cached 60 s; NOVA keys never), at most **50 keys** per request (the client splits larger lists), and remembers each ticket's date for 10 minutes, so it cannot multiply Jira calls. It returns only dates.
+- **`GET /api/jira/worklogs-today?accountIds=`** accepts only the NOVA team roster and returns seconds per person and per ticket key for today (no worklog text).
+- **`GET /api/github/deploy-status`** sends lane state and NOVA ticket keys, no run title, GitHub username or branch, no credential kind (`tokenUsed`) and no GitHub API diagnostics (`deploymentsDiag`; the screen's "Deployments API 403" wording is decided on the server).
+- No route posts to Teams from a public request: the Teams impediment alert was **removed** (Kyle, 12/1/2026; it was never configured in production). The red impediment flag on the TV screens is display data and is unchanged.
+- `npm run test:public-routes-display-only` and `npm run test:public-deploy-status` pin all of the above.
 
 ### Website Health Jira Ticket Defaults
 

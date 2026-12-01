@@ -97,7 +97,8 @@ export interface GitHubDeployLaneSnapshot {
  * `cancelled` = the deploy run was deliberately cancelled (e.g. deploy-ordering hold) — NOT a real
  * failure; the env is unchanged. Rendered neutral (not danger red) and excluded from card health.
  */
-export type GitHubDeployLaneState = 'ok' | 'running' | 'failed' | 'queued' | 'idle' | 'cancelled';
+/** `api_error`: the Deployments read behind the lane failed (decided on the server, so the diagnostic itself need not be sent). */
+export type GitHubDeployLaneState = 'ok' | 'running' | 'failed' | 'queued' | 'idle' | 'cancelled' | 'api_error';
 
 export interface GitHubDeployRunSummary {
   id: number;

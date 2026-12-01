@@ -145,7 +145,6 @@ function parseRateLimitedUserIdFromRepos(repos: GitHubDeployWorkflowStatus[]): n
 interface DeployStatusSuccessResponse {
   ok: true;
   repos: GitHubDeployWorkflowStatus[];
-  tokenUsed: DeployStatusTokenUsed;
   source: DeployStatusSource;
   cacheAgeMs: number;
 }
@@ -197,8 +196,8 @@ function toSuccessResponse(
   return {
     ok: true,
     // Trimmed on the way out only: the server's cache and lane logic keep the full rows.
+    // The credential kind that answered (entry.tokenUsed) stays on the server: nothing on screen shows it (Kyle, 12/1/2026).
     repos: entry.repos.map(toPublicDeployRow),
-    tokenUsed: entry.tokenUsed,
     source,
     cacheAgeMs: Math.max(0, nowMs - entry.fetchedAtMs),
   };
