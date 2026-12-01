@@ -23,6 +23,7 @@ import { GET as sfWhoamiGET } from '../src/app/api/sf/whoami/route';
 import { GET as sfProjectsGET } from '../src/app/api/sf/projects/route';
 import { GET as sfSupportChannelGET } from '../src/app/api/sf/support-channel/route';
 import { GET as sfDescribeGET } from '../src/app/api/sf/describe/support-channel/route';
+import { enableTvSessionForTest } from './lib/tvSessionTestCookie';
 
 const DUMMY_JIRA_HOST = 'jira.route-test.invalid';
 const HEALTH_FLAG = 'WEBSITE_HEALTH_ROUTES_ENABLED';
@@ -68,7 +69,9 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 const url = (path: string) => `http://localhost${path}`;
-const get = (path: string) => new NextRequest(url(path));
+// Every Jira route needs a TV session (Kyle, 12/1/2026); these tests are about what the routes do for a signed-in caller.
+let tvCookie = '';
+const get = (path: string) => new NextRequest(url(path), { headers: { cookie: tvCookie } });
 const post = (path: string, body: string, headers: Record<string, string> = {}) =>
   new NextRequest(url(path), { method: 'POST', body, headers: { 'content-type': 'application/json', ...headers } });
 
@@ -117,6 +120,7 @@ async function outcome(route: RouteCase): Promise<number | 'threw'> {
 }
 
 async function main(): Promise<void> {
+  tvCookie = await enableTvSessionForTest();
   await test('jira search: people fields come back as display name and account id only', async () => {
     jiraBody = {
       isLast: true,

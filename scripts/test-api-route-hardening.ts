@@ -46,6 +46,7 @@ import {
   WEBSITE_HEALTH_TICKET_SECRET_ENV,
   WEBSITE_HEALTH_TICKET_SECRET_HEADER,
 } from '../src/lib/websiteHealthTicketAuth';
+import { enableTvSessionForTest } from './lib/tvSessionTestCookie';
 import { GET as jiraSearchGET } from '../src/app/api/jira/search/route';
 import { GET as salesforceQueryGET } from '../src/app/api/salesforce/query/route';
 import { GET as salesforceDiscoverGET } from '../src/app/api/salesforce/discover/route';
@@ -111,8 +112,11 @@ function qs(entries: Record<string, string>): URLSearchParams {
   return new URLSearchParams(entries);
 }
 
+// Every Jira route needs a TV session (Kyle, 12/1/2026); these tests are about what the routes do for a signed-in caller.
+let tvCookie = '';
+
 function searchRequest(query: string): NextRequest {
-  return new NextRequest(`http://localhost/api/jira/search?${query}`);
+  return new NextRequest(`http://localhost/api/jira/search?${query}`, { headers: { cookie: tvCookie } });
 }
 
 // ── Expected JQL per named query (the constants/builders the widgets used before) ──
@@ -152,6 +156,7 @@ const PARAMETERISED_VALID: ReadonlyArray<readonly [JiraNamedQueryName, JiraNamed
 ];
 
 async function main(): Promise<void> {
+  tvCookie = await enableTvSessionForTest();
   // ── Resolver: refusals ──
 
   await test('raw jql is refused (alone) with an explicit jql message', () => {
@@ -438,10 +443,11 @@ async function main(): Promise<void> {
   // ── Transitions + worklogs-today input validation ──
 
   const transitionsRequest = (keys: string): NextRequest =>
-    new NextRequest(`http://localhost/api/jira/transitions?keys=${encodeURIComponent(keys)}`);
+    new NextRequest(`http://localhost/api/jira/transitions?keys=${encodeURIComponent(keys)}`, { headers: { cookie: tvCookie } });
   const worklogsRequest = (ids: readonly string[]): NextRequest =>
     new NextRequest(
-      `http://localhost/api/jira/worklogs-today?accountIds=${encodeURIComponent(ids.join(','))}`
+      `http://localhost/api/jira/worklogs-today?accountIds=${encodeURIComponent(ids.join(','))}`,
+      { headers: { cookie: tvCookie } },
     );
 
   await test('transitions: malformed or path-shaped keys -> 400, Jira never called', async () => {

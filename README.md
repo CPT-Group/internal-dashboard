@@ -202,6 +202,15 @@ Example:
 />
 ```
 
+### TV access (Jira routes need a signed-in display)
+
+Every `/api/jira/*` route runs on the server-side Jira token, so none of them answers an anonymous caller (Kyle, 12/1/2026: "public users cannot query our jira"). A request must carry the signed **`tv-session`** cookie, or it gets **401** (and **503** when TV access is not configured: it fails closed) and no Jira call is made. `POST /api/jira/website-health-ticket` is the one exception: it keeps its own shared-secret check (below).
+
+- **Env (server only, both required, each at least 32 characters, or the routes answer 503):** `TV_ACCESS_KEY` (what a display presents once) and `TV_SESSION_SECRET` (signs the cookie). Generate with e.g. `openssl rand -base64 48`. Rotating **either** one revokes every enrolled display.
+- **Enrol a display once:** point its browser at `https://<host>/tv-enroll?key=<TV_ACCESS_KEY>&next=/tv/<slug>` (for example `next=/tv/dev-corner-one`). With the right key it sets an HttpOnly, SameSite=Lax cookie (valid one year) and redirects to `next`, a `/tv` page on this site only, without the key. Use that URL as the TV's **start page**: it is idempotent, so a display that loses its cookie enrols again on its next load, and the 2-3 hour hard reload keeps the cookie. Wrong or missing key: 401, no cookie.
+- **What an anonymous visitor sees:** the TV page shell only; every widget that needs Jira is empty, because its calls are refused.
+- **Code:** `src/lib/tvAccess.ts` (the guard, `requireTvSession`), `src/app/tv-enroll/route.ts`, `src/middleware.ts` (the net for any `/api/jira/*` route added later), `npm run test:jira-routes-auth` (includes a scan that fails if a Jira route forgets the guard).
+
 ### Website Health Jira Ticket Defaults
 
 Website Health creates Jira tickets through `POST /api/jira/website-health-ticket`.

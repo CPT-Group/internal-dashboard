@@ -18,6 +18,7 @@ import {
 import { GET as searchGET } from '../src/app/api/jira/search/route';
 import { GET as transitionsGET } from '../src/app/api/jira/transitions/route';
 import { GET as worklogsGET } from '../src/app/api/jira/worklogs-today/route';
+import { enableTvSessionForTest } from './lib/tvSessionTestCookie';
 
 const DUMMY_JIRA_HOST = 'jira.route-test.invalid';
 const GENERIC = 'Jira request failed.';
@@ -67,7 +68,9 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
   }
 }
 
-const get = (path: string) => new NextRequest(`http://localhost${path}`);
+// Every Jira route needs a TV session (Kyle, 12/1/2026); these tests are about what the routes do for a signed-in caller.
+let tvCookie = '';
+const get = (path: string) => new NextRequest(`http://localhost${path}`, { headers: { cookie: tvCookie } });
 const transitions = async (keys: string) => {
   const res = await transitionsGET(get(`/api/jira/transitions?keys=${encodeURIComponent(keys)}`));
   return { status: res.status, body: (await res.json()) as { success: boolean; transitions?: Record<string, string> } };
@@ -84,11 +87,12 @@ function projectsNamed(jql: string): string[] {
 }
 
 async function main(): Promise<void> {
+  tvCookie = await enableTvSessionForTest();
   const failing: ReadonlyArray<readonly [string, () => Promise<Response>, 'message' | 'error']> = [
     ['search', () => searchGET(get('/api/jira/search?query=nova-open')), 'message'],
     ['worklogs-today', () => worklogsGET(get(`/api/jira/worklogs-today?accountIds=${NOVA_CORE_DEVS[0].accountId}`)), 'error'],
     // The dates lookup swallows per-ticket failures, so an unreadable request is what reaches its handler.
-    ['transitions', () => transitionsGET({ url: 'not a url' } as unknown as NextRequest), 'message'],
+    ['transitions', () => transitionsGET({ url: 'not a url', headers: new Headers({ cookie: tvCookie }) } as unknown as NextRequest), 'message'],
   ];
 
   for (const [name, call, field] of failing) {

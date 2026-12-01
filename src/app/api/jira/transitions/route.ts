@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { getTransitionDatesFromNew } from '@/services/api/jiraService';
 import { JIRA_TRANSITIONS_PROJECTS } from '@/constants';
 import { JIRA_ROUTE_ERROR_MESSAGE, logJiraRouteError } from '@/lib/jiraRouteError';
+import { requireTvSession } from '@/lib/tvAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,11 +13,15 @@ const JIRA_ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 
 /**
  * GET /api/jira/transitions?keys=CM-123,CM-456,...
+ * Needs a TV session (src/lib/tvAccess.ts): an anonymous caller gets 401 and no Jira call is made.
  * Only keys from `JIRA_TRANSITIONS_PROJECTS` are looked up; any other key is left out of the answer.
  * Returns a map of issueKey → ISO date string for when each issue
  * transitioned FROM "New" status (first occurrence).
  */
 export async function GET(request: NextRequest) {
+  const denied = await requireTvSession(request);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const keysParam = searchParams.get('keys');
