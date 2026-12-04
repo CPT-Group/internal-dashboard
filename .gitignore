@@ -69,3 +69,8 @@ cursorScripts/
 
 # one-off archival snapshots / deletion-audit artifacts / retired script bundles
 ArchivedReports_TestingArchive/
+
+# personal-data exports and design source art never belong in this PUBLIC repo (see AGENTS.md)
+internal-analysis/**/*.xlsx
+*.eps
+*.ai

@@ -221,6 +221,15 @@ You may have **additional** gitignored root folders on disk for local experiment
 
 See also **`.cursor/rules/working-tree-hygiene.mdc`**.
 
+### Personal data never goes in this repo (public)
+
+**This repository is public.** Everything in it, history included, can be downloaded by anyone.
+
+- **Never commit** class-member, claimant or customer data: names with e-mail addresses, confirmation numbers, SSNs, addresses or phone numbers. That includes analysis exports (CSV, XLSX, JSON) and design source files (`.eps`, `.ai`), which can embed author e-mail addresses.
+- Analysis output that holds personal data goes in **`kyleOutput/`** (gitignored), never in `internal-analysis/`. Commit only aggregates: counts, rates, summaries.
+- **Deleting a file in a later commit does not remove it.** It stays in public history. On 2026-12-03 two NOVA-1403 CSV exports and two `.eps` files with embedded e-mail addresses were found in history, and the only way to remove them was to replace the whole repository.
+- **CI enforces this:** `node scripts/check-no-pii.mjs` (workflow `PII guard`) fails a pull request when a tracked file holds 10 or more e-mail addresses outside `cptgroup.com`, or any SSN-shaped value. Run it locally before you push. If it flags a file, remove the file from the commit. Do not raise the threshold to make it pass.
+
 ## Build-time scripts
 
 These run automatically before `dev` and `build`:
@@ -429,6 +438,7 @@ Before every commit and push:
 2. **Run `npm run lint`** before considering a task done.
 3. **Run `npm run typecheck`** for quick TypeScript verification on `src/` changes (optional when `npm run build` will run anyway).
 4. **Ensure `npm run build` succeeds** when touching code that affects the build or generated files.
+5. **Run `npm run check:pii`** (this repo is public; see "Personal data never goes in this repo"). Never commit a file it flags.
 
 ## Versioning
 
