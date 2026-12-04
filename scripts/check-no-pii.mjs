@@ -19,6 +19,10 @@ const ALLOWED_DOMAIN = /(^|\.)cptgroup\.com$/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
 const SSN = /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g;
 
+// The content scan reads text. These file types are zipped or binary, so it cannot see inside them,
+// and they are a common way personal data reaches a repo. A tracked file of these types fails outright.
+const BLOCKED_EXTENSIONS = /\.(xlsx|xls|eps|ai)$/i;
+
 export function inspect(text) {
   const outside = new Set();
   for (const m of text.matchAll(EMAIL)) {
@@ -29,11 +33,15 @@ export function inspect(text) {
 }
 
 function selfTest() {
-  const many = Array.from({ length: EMAIL_THRESHOLD }, (_, i) => `person${i}@example.org`).join('\n');
+  // Counts are literal on purpose: a test built from EMAIL_THRESHOLD would still pass if the threshold moved.
+  const addresses = (n, domain) => Array.from({ length: n }, (_, i) => `person${i}@${domain}`).join('\n');
   const cases = [
-    ['10 outside addresses', many, true],
-    ['9 outside addresses', many.split('\n').slice(1).join('\n'), false],
-    ['staff addresses only', Array.from({ length: 30 }, (_, i) => `dev${i}@cptgroup.com`).join(','), false],
+    ['10 outside addresses', addresses(10, 'example.org'), true],
+    ['9 outside addresses', addresses(9, 'example.org'), false],
+    ['30 staff addresses', addresses(30, 'cptgroup.com'), false],
+    ['30 staff subdomain addresses', addresses(30, 'mail.cptgroup.com'), false],
+    ['10 look-alike suffix addresses', addresses(10, 'cptgroup.com.evil.org'), true],
+    ['10 look-alike prefix addresses', addresses(10, 'notcptgroup.com'), true],
     // Built at runtime so this file does not trip its own SSN rule.
     ['SSN-shaped value', `id,ssn\n1,${['123', '45', '6789'].join('-')}\n`, true],
     ['ISO date is not SSN-shaped', 'released 2026-12-03 and 1234-56-7890', false],
@@ -42,6 +50,11 @@ function selfTest() {
   for (const [name, text, expected] of cases) {
     const got = inspect(text).fails;
     console.log(`${got === expected ? 'ok  ' : 'FAIL'} ${name}: fails=${got}, expected ${expected}`);
+    if (got !== expected) bad += 1;
+  }
+  for (const [file, expected] of [['data/export.xlsx', true], ['public/art/logo.EPS', true], ['docs/plan.md', false]]) {
+    const got = BLOCKED_EXTENSIONS.test(file);
+    console.log(`${got === expected ? 'ok  ' : 'FAIL'} blocked type ${file}: ${got}, expected ${expected}`);
     if (got !== expected) bad += 1;
   }
   process.exit(bad ? 1 : 0);
@@ -57,6 +70,10 @@ function main() {
   const failures = [];
   let scanned = 0;
   for (const file of files) {
+    if (BLOCKED_EXTENSIONS.test(file)) {
+      failures.push({ file, blockedType: true });
+      continue;
+    }
     let size;
     try {
       size = statSync(file).size;
@@ -74,7 +91,11 @@ function main() {
     return;
   }
   for (const f of failures) {
-    console.error(`FAIL ${f.file}: ${f.outsideEmails} outside e-mail addresses, ${f.ssnShaped} SSN-shaped values`);
+    console.error(
+      f.blockedType
+        ? `FAIL ${f.file}: .xlsx/.xls/.eps/.ai files are not allowed (the scan cannot read inside them)`
+        : `FAIL ${f.file}: ${f.outsideEmails} outside e-mail addresses, ${f.ssnShaped} SSN-shaped values`,
+    );
   }
   console.error(
     `\ncheck-no-pii: ${failures.length} file(s) look like a personal-data export. This repo is public.\n` +
