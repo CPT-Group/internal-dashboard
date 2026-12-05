@@ -199,6 +199,11 @@ Authoritative list is **`.gitignore`**; common entries include:
 
 You may have **additional** gitignored root folders on disk for local experiments; treat `.gitignore` + an explicit directory listing as the source of truth, not repo search alone.
 
+**Secrets and data-exposure policy:** see **[`docs/secrets-and-auth-policy.md`](docs/secrets-and-auth-policy.md)**
+— no secret value in code, config, Terraform state, or Jira; Key Vault references only; a route's
+response must never exceed what its page actually displays, and a secret is never reachable from a
+public route regardless of what the page shows. Read it before shipping or gating a new route.
+
 ### Working tree hygiene (agents)
 
 **Do not leave the tracked repo dirty.** Only modify **versioned app/tooling code** when the user asked for a product change. Everything else stays **gitignored** or gets reverted before you finish.
